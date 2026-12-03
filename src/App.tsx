@@ -1601,14 +1601,14 @@ export default function App() {
           )}
           <div className="flex-1 min-h-0 flex flex-col gap-4 md:grid md:gap-4 md:grid-cols-[1fr_2fr]">
             {/* Left Column: Tabbed coordination */}
-            <section className="flex flex-col gap-3 min-h-[500px] md:min-h-0 md:h-full overflow-hidden" aria-label={t("app.labels.leftPanel", { defaultValue: "Composer and coordination" })}>
+            <section className={`flex min-w-0 flex-col gap-3 min-h-[500px] md:min-h-0 md:h-full ${leftTab === 'tool-forge' ? 'md:overflow-hidden' : 'overflow-hidden'}`} aria-label={t("app.labels.leftPanel", { defaultValue: "Composer and coordination" })}>
               <div
                 role="tablist"
                 aria-label="Left panel tabs"
-                className="flex-none card-panel--strong p-1.5 text-sm transition-theme sticky top-0 z-10"
+                className="flex-none card-panel--strong p-1.5 text-sm transition-theme sticky top-0 z-10 overflow-x-auto"
                 data-tour="tabs"
               >
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="flex w-max flex-nowrap items-center gap-1">
                   {LEFT_TABS.map((tab) => {
                     const active = leftTab === tab.key;
                     return (
@@ -1617,7 +1617,7 @@ export default function App() {
                         role="tab"
                         aria-selected={active}
                         onClick={() => setLeftTab(tab.key)}
-                        className={`rounded-full border px-2 py-1 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[15px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           active
                             ? "theme-bg-accent theme-text-on-accent shadow-sm"
                             : "theme-text-secondary theme-bg-secondary border theme-border hover:opacity-95"
@@ -1627,10 +1627,9 @@ export default function App() {
                       </button>
                     );
                   })}
-              <div className="ml-auto" />
                 </div>
               </div>
-              <div className="flex-none rounded-xl border theme-border theme-bg-secondary-soft px-3 py-2 transition-theme">
+              {leftTab !== 'tool-forge' && <div className="flex-none rounded-xl border theme-border theme-bg-secondary-soft px-3 py-2 transition-theme">
                 <div className="flex flex-wrap items-center gap-2">
                   <DataSourceBadge tone={activeSurfaceStatus.mode} label={`${activeSurfaceStatus.label} ${DATA_MODE_LABELS[activeSurfaceStatus.mode]}`} />
                   {runtimeStatusLoading ? (
@@ -1654,8 +1653,8 @@ export default function App() {
                 <p className="mt-2 text-[11px] leading-relaxed theme-text-secondary">
                   {activeSurfaceStatus.description}
                 </p>
-              </div>
-              <div className="flex-1 overflow-y-auto pr-1">
+              </div>}
+              <div className={`flex-1 min-w-0 ${leftTab === 'tool-forge' ? 'md:overflow-y-auto' : 'overflow-y-auto pr-1'}`}>
                 {leftTab === 'home' && (
                   <SuspensePanel label="Home Dashboard" lines={12}>
                     <HomeDashboard

@@ -278,7 +278,7 @@ export default async function playgroundRoutes(fastify: FastifyInstance): Promis
         },
       },
     },
-    async () => ({ tools: listAvailableToolNames() }),
+    async () => ({ tools: await listAvailableToolNames() }),
   );
 
   /**
@@ -342,7 +342,7 @@ export default async function playgroundRoutes(fastify: FastifyInstance): Promis
 
           // Resolve tool name strings to executable tool definitions.
           const tools = config.tools?.length
-            ? resolveTools(config.tools, { includeAllForged: true })
+            ? await resolveTools(config.tools, { includeAllForged: true })
             : undefined;
 
           const streamResult = streamFn({
@@ -453,7 +453,7 @@ export default async function playgroundRoutes(fastify: FastifyInstance): Promis
           if (runtimeMode === 'live') {
             const genFn = agentos!.generateText;
             const compareTools = config.tools?.length
-              ? resolveTools(config.tools, { includeAllForged: true })
+              ? await resolveTools(config.tools, { includeAllForged: true })
               : undefined;
             const result = await genFn({
               model: config.model ?? 'gpt-4o-mini',

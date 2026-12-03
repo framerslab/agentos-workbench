@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -47,7 +47,10 @@ test('direct forge returns the real engine trace and runs the registered tool', 
     await initializeAgentOS();
     const runtime = await getAgentOS();
     const manager = runtime.getModelProviderManager?.() as {
-      getDefaultProvider(): { generateCompletion(): Promise<unknown> };
+      getDefaultProvider(): {
+        generateCompletion(): Promise<unknown>;
+        generateCompletionStream(): AsyncGenerator<unknown>;
+      };
     };
     const provider = manager.getDefaultProvider();
     let approve = true;
@@ -130,6 +133,48 @@ test('direct forge returns the real engine trace and runs the registered tool', 
     const detail = await app.inject(`/api/agency/forge-traces/${encodeURIComponent(trace.forgeId)}`);
     assert.equal(detail.statusCode, 200, detail.body);
     assert.deepEqual(detail.json().trace, trace);
+
+    approve = true;
+    let streamCalls = 0;
+    t.mock.method(provider, 'generateCompletionStream', async function* () {
+      const modelId = 'scripted-forge-model';
+      if (streamCalls++ === 0) {
+        yield {
+          modelId, isFinal: true,
+          choices: [{ index: 0, finishReason: 'tool_calls', message: {
+            role: 'assistant', content: null,
+            tool_calls: [{ id: 'call-forge', type: 'function', function: {
+              name: 'forge_tool', arguments: JSON.stringify({ ...request, name: 'agent_add', implementation: {
+                ...request.implementation, code: 'function execute(input) { const sum = input.a + input.b; return { sum }; }',
+              } }),
+            } }],
+          } }],
+        };
+        return;
+      }
+      yield { modelId, isFinal: true, choices: [{ message: { role: 'assistant', content: 'Done.' }, finishReason: 'stop' }] };
+    });
+    const turn = await app.inject({ method: 'POST', url: '/api/agency/forge-turn', payload: {
+      description: 'Create a tool that adds two numbers.',
+    } });
+    assert.equal(turn.statusCode, 200, turn.body);
+    assert.equal(turn.json().matchedBy, 'session');
+    assert.equal(turn.json().traces.length, 1, turn.body);
+    const agentTrace = turn.json().traces[0];
+    assert.equal(agentTrace.via, 'forge_tool');
+    assert.equal(agentTrace.stage, 'approved');
+    assert.equal(agentTrace.provenance.request.provider, 'openai');
+    assert.equal(agentTrace.provenance.request.model, 'scripted-forge-model');
+
+    await shutdownAgentOS();
+    const database = readFileSync(path.join(dir, 'agentos.db'));
+    assert.ok(database.includes('add_numbers'), 'the registered tool is stored');
+    assert.ok(!database.includes(code), 'the sandbox source stays out of the database');
+    const afterRestart = await app.inject('/api/agency/forged-tools');
+    assert.equal(afterRestart.statusCode, 200, afterRestart.body);
+    const suspended = afterRestart.json().tools.find((entry: { tool: { id: string } }) => entry.tool.id === trace.toolId);
+    assert.equal(suspended?.state, 'suspended');
+    assert.equal(suspended?.reason, 'source_not_persisted');
   } finally {
     await app.close();
     await shutdownAgentOS();
