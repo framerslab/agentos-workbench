@@ -56,10 +56,10 @@ test('buildWorkbenchProcessRequestInput falls back to defaults when optional fie
 test('buildWorkbenchProcessRequestInput preserves an explicit provider override', () => {
   const input = buildWorkbenchProcessRequestInput({
     textInput: 'Hello',
-    model: 'claude-sonnet-4-0',
+    model: 'claude-sonnet-5-5',
     providerId: 'anthropic',
   });
 
-  assert.equal(input.options?.preferredModelId, 'claude-sonnet-4-0');
+  assert.equal(input.options?.preferredModelId, 'claude-sonnet-5-5');
   assert.equal(input.options?.preferredProviderId, 'anthropic');
 });

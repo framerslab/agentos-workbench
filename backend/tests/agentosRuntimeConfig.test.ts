@@ -39,7 +39,7 @@ test('resolveWorkbenchDefaultLlm falls back to Anthropic when OpenAI is unavaila
   try {
     assert.deepEqual(resolveWorkbenchDefaultLlm(), {
       providerId: 'anthropic',
-      modelId: 'claude-sonnet-4-0',
+      modelId: 'claude-sonnet-5-5',
     });
   } finally {
     if (previousOpenAi === undefined) delete process.env.OPENAI_API_KEY;

@@ -103,6 +103,14 @@ function getStaticRuntime(): PlaygroundRuntimeModule {
   };
 }
 
+/** Match the request options supported by the selected model. */
+function playgroundSampling(config: PlaygroundConfig) {
+  const model = config.model ?? '';
+  return /(?:^|[:/])claude-(?:haiku|sonnet|opus)-5[-.]5(?:$|:)/.test(model)
+    ? { effort: 'low' }
+    : { temperature: config.temperature };
+}
+
 /** Estimate USD cost given token counts and a model id. */
 export function estimateCost(
   promptTokens: number,
@@ -117,10 +125,8 @@ export function estimateCost(
     'gpt-6-luna': 0.0001,
     'gpt-4o': 0.0025,
     'gpt-4o-mini': 0.00015,
-    'gpt-4-turbo': 0.01,
-    'claude-3-5-sonnet': 0.003,
-    'claude-3-haiku': 0.00025,
-    'claude-sonnet-4': 0.003,
+    'claude-sonnet-5-5': 0.002,
+    'claude-haiku-5-5': 0.0001,
   };
   const OUTPUT_RATES: Record<string, number> = {
     'gpt-6.2-sol': 0.01,
@@ -128,10 +134,8 @@ export function estimateCost(
     'gpt-6-luna': 0.0005,
     'gpt-4o': 0.01,
     'gpt-4o-mini': 0.0006,
-    'gpt-4-turbo': 0.03,
-    'claude-3-5-sonnet': 0.015,
-    'claude-3-haiku': 0.00125,
-    'claude-sonnet-4': 0.015,
+    'claude-sonnet-5-5': 0.010,
+    'claude-haiku-5-5': 0.0005,
   };
   const key = Object.keys(INPUT_RATES).find((k) => model?.includes(k)) ?? '';
   const inputRate = INPUT_RATES[key] ?? 0.0005;
@@ -347,7 +351,7 @@ export default async function playgroundRoutes(fastify: FastifyInstance): Promis
             ...(messages?.length
               ? { messages: messages.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content })) }
               : { prompt }),
-            temperature: config.temperature,
+            ...playgroundSampling(config),
             maxTokens: config.maxTokens,
             maxSteps: config.maxSteps ?? 5,
             tools,
@@ -455,7 +459,7 @@ export default async function playgroundRoutes(fastify: FastifyInstance): Promis
               model: config.model ?? 'gpt-4o-mini',
               system: config.systemPrompt ?? 'You are a helpful AI assistant.',
               prompt,
-              temperature: config.temperature,
+              ...playgroundSampling(config),
               maxTokens: config.maxTokens,
               tools: compareTools,
             });

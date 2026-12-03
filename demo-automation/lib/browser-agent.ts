@@ -375,7 +375,7 @@ export const DEMO_SCRIPTS: Record<string, DemoScript> = {
       { action: 'wait', timeout: 500 },
       { action: 'fill', selector: 'textarea[placeholder*="You are a helpful"]', value: 'You are a senior market intelligence analyst. Provide data-backed insights, cite sources, and quantify trends when possible. Focus on actionable intelligence.' },
       { action: 'wait', timeout: 600 },
-      { action: 'click', selector: 'option[value="claude-3-5-sonnet"]', timeout: 500 },
+      { action: 'click', selector: 'option[value="claude-sonnet-5-5"]', timeout: 500 },
       { action: 'wait', timeout: 400 },
       { action: 'fill', selector: 'input[placeholder="8192"]', value: '16384' },
       { action: 'wait', timeout: 800 },

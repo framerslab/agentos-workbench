@@ -72,11 +72,11 @@ const PERSONAS = [
 const MODELS = {
   models: [
     {
-      id: 'claude-sonnet-4-0',
-      name: 'Claude Sonnet 4',
+      id: 'claude-sonnet-5-5',
+      name: 'Claude Sonnet 5.5',
       provider: 'anthropic',
-      inputCostPer1k: 0.003,
-      outputCostPer1k: 0.015,
+      inputCostPer1k: 0.002,
+      outputCostPer1k: 0.010,
       contextWindow: 200000,
     },
     {
