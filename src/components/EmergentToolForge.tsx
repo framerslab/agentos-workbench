@@ -31,12 +31,12 @@ type Mode = 'Direct' | 'Agent turn';
 async function forgeApi<T>(path: string, options?: RequestInit): Promise<T & { mode: 'runtime'; error?: string }> {
   const base = resolveWorkbenchApiBaseUrl().replace(/\/$/, '');
   const response = await fetch(`${base}/api/agency/${path}`, options);
-  const payload = await response.json();
-  if (!response.ok || payload.mode !== 'runtime') {
-    const fields = Array.isArray(payload.validation)
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.mode !== 'runtime') {
+    const fields = Array.isArray(payload?.validation)
       ? payload.validation.map(({ path, message }: { path: string; message: string }) => `${path} ${message}`.trim())
       : [];
-    throw new Error([payload.error || 'The forge runtime is unavailable.', ...fields].join(' '));
+    throw new Error([payload?.error || 'The forge runtime is unavailable.', ...fields].join(' '));
   }
   return payload;
 }

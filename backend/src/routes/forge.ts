@@ -27,8 +27,11 @@ export default async function forgeRoutes(server: FastifyInstance) {
     reply.header(WORKBENCH_FORGE_MODE_HEADER, 'runtime');
   });
 
-  server.setErrorHandler((_error, _request, reply) => {
-    reply.code(500).send({ mode: 'runtime', error: 'The forge runtime could not complete the request.' });
+  server.setErrorHandler((error, _request, reply) => {
+    if (error.statusCode === 400 || error.statusCode === 413 || error.statusCode === 415) {
+      return reply.code(error.statusCode).send({ mode: 'runtime', error: 'Send a valid JSON request body.' });
+    }
+    return reply.code(500).send({ mode: 'runtime', error: 'The forge runtime could not complete the request.' });
   });
 
   server.post('/forge', async (request, reply) => {

@@ -189,6 +189,11 @@ export function ForgeTraceView({ trace }: { trace: ForgeTrace }) {
         </h3>
         <p>{failed ? `Stopped at ${stop}` : 'Tool added'} · {trace.durationMs} ms</p>
       </div>
+      {trace.reason !== null && (
+        <p className="forge-error" data-ai-generated={trace.stage === 'judge_rejected' && trace.provenance.verdict?.aiGenerated ? 'true' : undefined}>
+          {display(trace.reason)}
+        </p>
+      )}
       {trace.provenance.request.aiGenerated === true || trace.provenance.verdict?.aiGenerated === true ? (
         <p className="forge-secondary">This trace contains model-generated content. Review it before use.</p>
       ) : null}

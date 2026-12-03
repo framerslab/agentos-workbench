@@ -82,6 +82,11 @@ test('direct forge returns the real engine trace and runs the registered tool', 
     }));
 
     assert.equal((await forge({ ...request, testCases: [] })).statusCode, 400);
+    const malformed = await app.inject({
+      method: 'POST', url: '/api/agency/forge',
+      headers: { 'content-type': 'application/json' }, payload: '{',
+    });
+    assert.equal(malformed.statusCode, 400);
     assert.equal(judge.mock.callCount(), 0, 'schema errors stop before the judge');
 
     const response = await forge(request);
@@ -145,6 +150,20 @@ test('direct forge returns the real engine trace and runs the registered tool', 
     assert.equal(detail.statusCode, 200, detail.body);
     assert.deepEqual(detail.json().trace, trace);
 
+    const memoryLimit = await forge({
+      ...request,
+      name: 'limit_memory',
+      implementation: {
+        ...request.implementation,
+        code: 'function execute() { return { sum: new ArrayBuffer(160 * 1024 * 1024).byteLength }; }',
+      },
+    });
+    assert.equal(memoryLimit.statusCode, 200, memoryLimit.body);
+    const memoryTrace = memoryLimit.json().result.trace;
+    assert.equal(memoryTrace.tests[0].ran, true);
+    assert.equal(memoryTrace.tests[0].result.success, false);
+    assert.match(memoryTrace.tests[0].result.error, /memory/i);
+
     approve = true;
     let streamCalls = 0;
     t.mock.method(provider, 'generateCompletionStream', async function* () {
@@ -186,6 +205,19 @@ test('direct forge returns the real engine trace and runs the registered tool', 
     const suspended = afterRestart.json().tools.find((entry: { tool: { id: string } }) => entry.tool.id === trace.toolId);
     assert.equal(suspended?.state, 'suspended');
     assert.equal(suspended?.reason, 'source_not_persisted');
+
+    await shutdownAgentOS();
+    const { QuickJSExecutor } = await import('@framers/agentos');
+    t.mock.method(QuickJSExecutor.prototype, 'ready', async () => {
+      throw new Error('QuickJS test asset is unavailable');
+    });
+    await initializeAgentOS();
+    const unavailable = await forge({ ...request, name: 'executor_unavailable' });
+    assert.equal(unavailable.statusCode, 200, unavailable.body);
+    const unavailableTrace = unavailable.json().result.trace;
+    assert.equal(unavailableTrace.stage, 'executor_unavailable');
+    assert.equal(unavailableTrace.tests[0].ran, false);
+    assert.match(unavailableTrace.reason, /test asset is unavailable/);
   } finally {
     await app.close();
     await shutdownAgentOS();
