@@ -97,10 +97,12 @@ for (const [size, width] of [['phone', 320], ['desktop', 1440]] as const) {
       const dimensions = await stations.getByRole('button').evaluateAll((buttons) =>
         buttons.map((button) => ({
           top: button.getBoundingClientRect().top,
+          right: button.getBoundingClientRect().right,
           fontSize: Number.parseFloat(getComputedStyle(button).fontSize),
         })));
       expect(new Set(dimensions.map(({ top }) => top)).size).toBe(1);
       expect(Math.min(...dimensions.map(({ fontSize }) => fontSize))).toBeGreaterThanOrEqual(15);
+      expect(Math.max(...dimensions.map(({ right }) => right))).toBeLessThanOrEqual(width);
 
       await stations.getByRole('button', { name: /^Code/ }).click();
       await expect(page.getByText(input.implementation.code)).toBeVisible();
@@ -109,7 +111,7 @@ for (const [size, width] of [['phone', 320], ['desktop', 1440]] as const) {
       await expect(page.getByText('Case 1', { exact: false }).first()).toBeVisible();
       await stations.getByRole('button', { name: /^Judge/ }).click();
       await expect(page.locator('[data-ai-generated]').filter({ hasText: trace.verdict.reasoning }).last()).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath(`forge-${size}-${theme}.png`) });
+      await page.screenshot({ path: testInfo.outputPath(`forge-${size}-${theme}.png`), timeout: 10_000 });
       await stations.getByRole('button', { name: /^Added/ }).click();
       await expect(page.getByText(trace.reason, { exact: true }).last()).toBeVisible();
     });

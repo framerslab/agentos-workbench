@@ -1544,7 +1544,7 @@ export default function App() {
         </div>
       )}
 
-      <div className={`flex-1 min-h-0 grid w-full ${sidebarCollapsed ? 'grid-cols-1' : 'grid-cols-panel'} transition-all duration-300 ease-in-out-sine`}>
+      <div className={`flex-1 min-h-0 grid w-full grid-cols-1 ${sidebarCollapsed ? '' : 'lg:grid-cols-panel'} transition-all duration-300 ease-in-out-sine`}>
         {/* Navigation Sidebar */}
         {!sidebarCollapsed && (
           isDesktop ? (

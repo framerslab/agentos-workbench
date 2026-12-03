@@ -32,6 +32,16 @@ test('direct forge returns the real engine trace and runs the registered tool', 
   delete process.env.GEMINI_API_KEY;
   delete process.env.GROQ_API_KEY;
   process.env.OPENAI_API_KEY = 'dummy-key';
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === 'api.openai.com' && url.pathname.endsWith('/models')) {
+      return Response.json({
+        object: 'list',
+        data: ['gpt-4o', 'gpt-4o-mini'].map((id) => ({ id, object: 'model' })),
+      });
+    }
+    return Response.json({ error: { message: 'Unexpected model request in the forge test.' } }, { status: 404 });
+  });
 
   const app = Fastify();
   await app.register(forgeRoutes, { prefix: '/api/agency' });
@@ -53,6 +63,7 @@ test('direct forge returns the real engine trace and runs the registered tool', 
       };
     };
     const provider = manager.getDefaultProvider();
+    assert.ok(provider, 'the runtime starts with the scripted model provider');
     let approve = true;
     const judge = t.mock.method(provider, 'generateCompletion', async () => ({
       choices: [{
