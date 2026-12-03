@@ -28,8 +28,9 @@ export default async function forgeRoutes(server: FastifyInstance) {
   });
 
   server.setErrorHandler((error, _request, reply) => {
-    if (error.statusCode === 400 || error.statusCode === 413 || error.statusCode === 415) {
-      return reply.code(error.statusCode).send({ mode: 'runtime', error: 'Send a valid JSON request body.' });
+    const statusCode = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
+    if (statusCode === 400 || statusCode === 413 || statusCode === 415) {
+      return reply.code(statusCode).send({ mode: 'runtime', error: 'Send a valid JSON request body.' });
     }
     return reply.code(500).send({ mode: 'runtime', error: 'The forge runtime could not complete the request.' });
   });
