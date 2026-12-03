@@ -87,7 +87,7 @@ const buildProviderConfig = (secrets: Record<string, string>): AIModelProviderMa
       config: {
         apiKey: secrets["openrouter.apiKey"],
         baseURL: "https://openrouter.ai/api/v1",
-        defaultModelId: "openrouter/google/gemini-flash-1.5"
+        defaultModelId: "openrouter/google/gemini-3.8-flash"
       }
     });
   }
@@ -111,7 +111,7 @@ const buildProviderConfig = (secrets: Record<string, string>): AIModelProviderMa
       config: {
         apiKey: secrets["anthropic.apiKey"],
         baseURL: "https://api.anthropic.com",
-        defaultModelId: "claude-sonnet-4-0"
+        defaultModelId: "claude-sonnet-5-5"
       }
     });
   }

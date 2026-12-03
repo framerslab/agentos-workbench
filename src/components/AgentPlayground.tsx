@@ -132,10 +132,9 @@ const GUARDRAIL_TIERS: GuardrailTier[] = [
 const DEFAULT_MODELS = [
   'gpt-4o-mini',
   'gpt-4o',
-  'claude-sonnet-4-0',
-  'claude-3-7-sonnet-latest',
-  'claude-3-5-haiku-latest',
-  'gemini-2.0-flash',
+  'claude-sonnet-5-5',
+  'claude-haiku-5-5',
+  'gemini-3.8-flash',
 ];
 
 function inferProviderId(model: string): string | undefined {

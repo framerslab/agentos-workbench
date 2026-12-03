@@ -35,7 +35,7 @@ const onAnthropic = {
   version: '1.0.0',
   baseSystemPrompt: 'You are terse.',
   defaultProviderId: 'anthropic',
-  defaultModelId: 'claude-sonnet-4-0',
+  defaultModelId: 'claude-sonnet-5-5',
 };
 
 /** A model call that reached a provider's API: which provider, the model, and whether it streamed. */
@@ -157,7 +157,7 @@ beforeEach(() => {
         return anthropicReply(model, streamed);
       }
       if (url.pathname.includes('/v1/models')) {
-        return json({ data: [{ id: 'claude-sonnet-4-0', type: 'model' }], has_more: false });
+        return json({ data: [{ id: 'claude-sonnet-5-5', type: 'model' }], has_more: false });
       }
     }
     // Nothing else may leave the test: an unexpected call is answered, not sent.
@@ -205,11 +205,11 @@ const served = () => calls.filter((call) => call.streamed).map(({ provider, mode
 test("a Claude model picked in the playground goes to Anthropic, over the persona's OpenAI default", async () => {
   const runtime = await boot();
 
-  const result = await turn(runtime, { sessionId: 's-claude', selectedPersonaId: 'on-openai', model: 'claude-sonnet-4-0' });
+  const result = await turn(runtime, { sessionId: 's-claude', selectedPersonaId: 'on-openai', model: 'claude-sonnet-5-5' });
 
   assert.deepEqual(result.errors, []);
   assert.equal(result.text, REPLY_TEXT.anthropic);
-  assert.deepEqual(served(), ['anthropic:claude-sonnet-4-0']);
+  assert.deepEqual(served(), ['anthropic:claude-sonnet-5-5']);
   assert.equal(calls.filter((call) => call.provider === 'openai').length, 0, 'no model call reached OpenAI');
 });
 
@@ -248,18 +248,18 @@ test("a turn with no model picked keeps the persona's provider and model", async
 
   assert.deepEqual(plain, { text: REPLY_TEXT.openai, errors: [] });
   assert.deepEqual(onClaude, { text: REPLY_TEXT.anthropic, errors: [] });
-  assert.deepEqual(served(), ['openai:gpt-4o-mini', 'anthropic:claude-sonnet-4-0']);
+  assert.deepEqual(served(), ['openai:gpt-4o-mini', 'anthropic:claude-sonnet-5-5']);
 });
 
 test("a later turn of the same session with no model picked goes back to the persona's provider", async () => {
   const runtime = await boot();
 
-  const named = await turn(runtime, { sessionId: 's-same', selectedPersonaId: 'on-openai', model: 'claude-sonnet-4-0' });
+  const named = await turn(runtime, { sessionId: 's-same', selectedPersonaId: 'on-openai', model: 'claude-sonnet-5-5' });
   const unnamed = await turn(runtime, { sessionId: 's-same', selectedPersonaId: 'on-openai' });
 
   assert.equal(named.text, REPLY_TEXT.anthropic);
   assert.equal(unnamed.text, REPLY_TEXT.openai);
-  assert.deepEqual(served(), ['anthropic:claude-sonnet-4-0', 'openai:gpt-4o-mini']);
+  assert.deepEqual(served(), ['anthropic:claude-sonnet-5-5', 'openai:gpt-4o-mini']);
 });
 
 
@@ -287,7 +287,7 @@ test('the workbench host keeps its date tool, prompt profile and recalled contex
       assert.ok(result.output);
     });
 
-    for (const [provider, model] of [['openai', 'gpt-4o-mini'], ['anthropic', 'claude-sonnet-4-0']] as const) {
+    for (const [provider, model] of [['openai', 'gpt-4o-mini'], ['anthropic', 'claude-sonnet-5-5']] as const) {
       await t.test(`${provider} receives the concise profile and memory before the person's words`, async () => {
         const sessionId = `s-host-${provider}`;
         const { gmi } = await runtime.getGMIManager().getOrCreateGMIForSession(

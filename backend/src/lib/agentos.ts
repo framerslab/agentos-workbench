@@ -90,11 +90,11 @@ export function resolveWorkbenchDefaultLlm(): { providerId: string; modelId: str
   }
 
   if (hasUsableApiKey(process.env.ANTHROPIC_API_KEY)) {
-    return { providerId: 'anthropic', modelId: 'claude-sonnet-4-0' };
+    return { providerId: 'anthropic', modelId: 'claude-sonnet-5-5' };
   }
 
   if (hasUsableApiKey(process.env.GEMINI_API_KEY)) {
-    return { providerId: 'google', modelId: 'gemini-2.0-flash' };
+    return { providerId: 'google', modelId: 'gemini-3.8-flash' };
   }
 
   return { providerId: 'openai', modelId: 'gpt-4o' };

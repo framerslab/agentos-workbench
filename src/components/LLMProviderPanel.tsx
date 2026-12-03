@@ -59,13 +59,13 @@ const FALLBACK_PROVIDERS: ProviderInfo[] = [
   },
   {
     id: 'anthropic', name: 'Anthropic', envVar: 'ANTHROPIC_API_KEY', configured: false,
-    defaultModel: 'claude-sonnet-4-0', models: ['claude-sonnet-4-0', 'claude-3-7-sonnet-latest', 'claude-3-5-haiku-latest'],
+    defaultModel: 'claude-sonnet-5-5', models: ['claude-sonnet-5-5', 'claude-haiku-5-5'],
     capabilities: { streaming: true, toolCalling: true, vision: true, embedding: false },
     costTier: 3,
   },
   {
     id: 'gemini', name: 'Google Gemini', envVar: 'GEMINI_API_KEY', configured: false,
-    defaultModel: 'gemini-2.5-flash', models: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'],
+    defaultModel: 'gemini-3.8-flash', models: ['gemini-2.5-pro', 'gemini-3.8-flash'],
     capabilities: { streaming: true, toolCalling: true, vision: true, embedding: true },
     costTier: 2,
   },
