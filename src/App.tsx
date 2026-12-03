@@ -587,6 +587,7 @@ export default function App() {
   const sampleWorkspaceMode = useUiStore((s) => s.sampleWorkspaceMode);
   const setSampleWorkspaceMode = useUiStore((s) => s.setSampleWorkspaceMode);
   const leftTab: LeftTabKey = normalizeLeftTabKey(preferredLeftPanel) ?? "home";
+  const forgeActive = leftTab === 'tool-forge';
   const setLeftTab = useCallback((key: LeftTabKey) => {
     setPreferredLeftPanel(normalizeLeftTabKey(key) ?? "home");
   }, [setPreferredLeftPanel]);
@@ -1344,8 +1345,8 @@ export default function App() {
       <SkipLink />
       {/* Top Header */}
       <header className="flex-none sticky top-0 z-50 border-b theme-border theme-bg-primary-soft px-4 py-2 backdrop-blur-sm transition-theme">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {!isDesktop && (
               <button
                 type="button"
@@ -1374,7 +1375,7 @@ export default function App() {
               </span>
             </a>
           </div>
-          <nav className="flex items-center gap-3 text-xs">
+          <nav className="flex min-w-0 flex-nowrap items-center gap-3 overflow-x-auto whitespace-nowrap text-xs">
             <a href="https://agentos.sh/docs" target="_blank" rel="noreferrer" className="theme-text-secondary transition-colors hover:text-[color:var(--color-accent-primary)]">Docs</a>
             <a href="https://github.com/framerslab/agentos" target="_blank" rel="noreferrer" className="theme-text-secondary transition-colors hover:text-[color:var(--color-accent-primary)]">GitHub</a>
             <button
@@ -1544,7 +1545,7 @@ export default function App() {
         </div>
       )}
 
-      <div className={`flex-1 min-h-0 grid w-full ${sidebarCollapsed ? 'grid-cols-1' : 'grid-cols-panel'} transition-all duration-300 ease-in-out-sine`}>
+      <div className={`flex-1 min-h-0 grid w-full grid-cols-1 ${sidebarCollapsed ? '' : 'md:grid-cols-panel'} transition-all duration-300 ease-in-out-sine`}>
         {/* Navigation Sidebar */}
         {!sidebarCollapsed && (
           isDesktop ? (
@@ -1599,16 +1600,16 @@ export default function App() {
               </button>
             </div>
           )}
-          <div className="flex-1 min-h-0 flex flex-col gap-4 md:grid md:gap-4 md:grid-cols-[1fr_2fr]">
+          <div className={`${forgeActive ? 'flex-none md:flex-1' : 'flex-1'} min-h-0 flex flex-col gap-4 md:grid md:gap-4 md:grid-cols-[1fr_2fr]`}>
             {/* Left Column: Tabbed coordination */}
-            <section className="flex flex-col gap-3 min-h-[500px] md:min-h-0 md:h-full overflow-hidden" aria-label={t("app.labels.leftPanel", { defaultValue: "Composer and coordination" })}>
+            <section className={`flex min-w-0 flex-col gap-3 md:min-h-0 md:h-full ${forgeActive ? 'md:overflow-hidden' : 'min-h-[500px] overflow-hidden'}`} aria-label={t("app.labels.leftPanel", { defaultValue: "Composer and coordination" })}>
               <div
                 role="tablist"
                 aria-label="Left panel tabs"
-                className="flex-none card-panel--strong p-1.5 text-sm transition-theme sticky top-0 z-10"
+                className="flex-none card-panel--strong p-1.5 text-sm transition-theme sticky top-0 z-10 overflow-x-auto"
                 data-tour="tabs"
               >
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="flex w-max flex-nowrap items-center gap-1">
                   {LEFT_TABS.map((tab) => {
                     const active = leftTab === tab.key;
                     return (
@@ -1617,7 +1618,7 @@ export default function App() {
                         role="tab"
                         aria-selected={active}
                         onClick={() => setLeftTab(tab.key)}
-                        className={`rounded-full border px-2 py-1 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[15px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           active
                             ? "theme-bg-accent theme-text-on-accent shadow-sm"
                             : "theme-text-secondary theme-bg-secondary border theme-border hover:opacity-95"
@@ -1627,10 +1628,9 @@ export default function App() {
                       </button>
                     );
                   })}
-              <div className="ml-auto" />
                 </div>
               </div>
-              <div className="flex-none rounded-xl border theme-border theme-bg-secondary-soft px-3 py-2 transition-theme">
+              {!forgeActive && <div className="flex-none rounded-xl border theme-border theme-bg-secondary-soft px-3 py-2 transition-theme">
                 <div className="flex flex-wrap items-center gap-2">
                   <DataSourceBadge tone={activeSurfaceStatus.mode} label={`${activeSurfaceStatus.label} ${DATA_MODE_LABELS[activeSurfaceStatus.mode]}`} />
                   {runtimeStatusLoading ? (
@@ -1654,8 +1654,8 @@ export default function App() {
                 <p className="mt-2 text-[11px] leading-relaxed theme-text-secondary">
                   {activeSurfaceStatus.description}
                 </p>
-              </div>
-              <div className="flex-1 overflow-y-auto pr-1">
+              </div>}
+              <div className={`flex-1 min-w-0 ${forgeActive ? 'md:overflow-y-auto' : 'overflow-y-auto pr-1'}`}>
                 {leftTab === 'home' && (
                   <SuspensePanel label="Home Dashboard" lines={12}>
                     <HomeDashboard
@@ -1841,7 +1841,7 @@ export default function App() {
 
             {/* Right Column: Outputs - Stack on mobile, side-by-side on desktop */}
             <aside
-              className="flex flex-col gap-2 min-h-[500px] md:min-h-0 md:h-full overflow-hidden"
+              className={`${forgeActive ? 'hidden md:flex' : 'flex'} flex-col gap-2 min-h-[500px] md:min-h-0 md:h-full overflow-hidden`}
               aria-label={t("app.labels.outputsPanel", { defaultValue: "Outputs and results" })}
             >
               <div className="flex-1 min-h-0 relative">

@@ -1,6 +1,11 @@
 import * as path from 'path';
+import { mkdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import * as dotenv from 'dotenv';
+import type { AgentOS, EmergentCapabilityEngine } from '@framers/agentos';
+import { createDatabase } from '@framers/sql-storage-adapter';
 import { createWorkbenchCognitiveMemoryFactory } from './workbenchCognitiveMemory';
+import { rememberForgeTrace } from './forgeTraces';
 import { workbenchTools } from './workbenchTools';
 import {
   WORKBENCH_RUNTIME_RAG_CHUNK_OVERLAP,
@@ -12,6 +17,10 @@ import {
 
 dotenv.config();
 
+type WorkbenchToolOrchestrator = ReturnType<AgentOS['getToolOrchestrator']> & {
+  getEmergentEngine(): EmergentCapabilityEngine | undefined;
+};
+
 type AgentOSInstance = {
   initialize: (config: unknown) => Promise<void>;
   processRequest: (input: unknown) => AsyncGenerator<any>;
@@ -22,7 +31,7 @@ type AgentOSInstance = {
   getConversationManager?: () => unknown;
   getGMIManager?: () => unknown;
   getExtensionManager?: () => unknown;
-  getToolOrchestrator?: () => unknown;
+  getToolOrchestrator?: () => WorkbenchToolOrchestrator;
   getModelProviderManager?: () => unknown;
   shutdown?: () => Promise<void>;
 };
@@ -55,33 +64,26 @@ const mockSubscriptionService = {
   validateAccess: async (userId: string, feature: string) => true,
 };
 
-const mockStorageAdapter = {
-  run: async (sql: string, params: any) => ({ rows: [], columns: [] }),
-  get: async (sql: string, params: any) => undefined,
-  all: async (sql: string, params: any) => [],
-  exec: async (sql: string) => {},
-  close: async () => {},
-  transaction: async (fn: any) => fn({
-    run: async (sql: string, params: any) => ({ rows: [], columns: [] }),
-    get: async (sql: string, params: any) => undefined,
-    all: async (sql: string, params: any) => [],
-    exec: async (sql: string) => {},
-  }),
-};
-
 const mockPrisma = {} as any;
 
 let agentosInstance: AgentOSInstance | null = null;
 let initializationPromise: Promise<void> | null = null;
+let storageAdapter: Awaited<ReturnType<typeof createDatabase>> | null = null;
 const runtimeImport = new Function('specifier', 'return import(specifier)') as (
   specifier: string
 ) => Promise<{
   AgentOS: new () => AgentOSInstance;
-} & Pick<typeof import('@framers/agentos'), 'createCurrentDateTimeTool' | 'DEFAULT_PROMPT_PROFILE_CONFIG'>>;
+} & Pick<typeof import('@framers/agentos'),
+  'createCurrentDateTimeTool' | 'DEFAULT_PROMPT_PROFILE_CONFIG' | 'QuickJSExecutor' | 'PROVIDER_DEFAULTS' | 'createLogger'>>;
 
 function hasUsableApiKey(value: string | undefined): boolean {
   const apiKey = value?.trim();
   return Boolean(apiKey && apiKey !== 'dummy-key');
+}
+
+export function hasWorkbenchModelKey(): boolean {
+  return [process.env.OPENAI_API_KEY, process.env.ANTHROPIC_API_KEY, process.env.GEMINI_API_KEY]
+    .some(hasUsableApiKey);
 }
 
 export function resolveWorkbenchDefaultLlm(): { providerId: string; modelId: string } {
@@ -198,9 +200,21 @@ export async function initializeAgentOS() {
     console.log(`Loading personas from: ${personasPath}`);
 
     const agentos = await getAgentOS();
-    const { createCurrentDateTimeTool, DEFAULT_PROMPT_PROFILE_CONFIG } = await runtimeImport('@framers/agentos');
+    const { createCurrentDateTimeTool, DEFAULT_PROMPT_PROFILE_CONFIG, QuickJSExecutor, PROVIDER_DEFAULTS, createLogger } =
+      await runtimeImport('@framers/agentos');
     const ragConfig = buildWorkbenchRagConfig();
     const defaultLlm = resolveWorkbenchDefaultLlm();
+    const modelDefaults = PROVIDER_DEFAULTS[defaultLlm.providerId === 'google' ? 'gemini' : defaultLlm.providerId];
+    const databasePath = path.resolve(process.env.AGENTOS_WORKBENCH_DB_PATH?.trim() ||
+      path.join(homedir(), '.agentos', 'workbench', 'runtime.sqlite'));
+    await mkdir(path.dirname(databasePath), { recursive: true });
+    storageAdapter = await createDatabase({ file: databasePath, priority: ['better-sqlite3', 'sqljs'] });
+
+    const executor = new QuickJSExecutor();
+    const logger = createLogger('workbench:forge');
+    void executor.ready().catch(() => {
+      logger.warn('Workbench QuickJS executor could not start');
+    });
     if (ragConfig) {
       console.log('AgentOS Workbench: runtime RAG bootstrap enabled.');
     } else {
@@ -210,8 +224,18 @@ export async function initializeAgentOS() {
     await agentos.initialize({
       authService: mockAuthService as any,
       subscriptionService: mockSubscriptionService as any,
-      storageAdapter: mockStorageAdapter as any,
+      storageAdapter,
       prisma: mockPrisma,
+      emergent: true,
+      emergentConfig: {
+        allowSandboxTools: true,
+        persistSandboxSource: false,
+        executor,
+        capabilities: {},
+        judgeModel: modelDefaults?.cheap ?? defaultLlm.modelId,
+        promotionJudgeModel: modelDefaults?.text ?? defaultLlm.modelId,
+      },
+      onForgeTrace: rememberForgeTrace,
       gmiManagerConfig: {
         personaLoaderConfig: {
           loaderType: 'file_system',
@@ -321,23 +345,23 @@ export async function initializeAgentOS() {
             config: {
               apiKey: process.env.OPENAI_API_KEY || 'dummy-key',
             },
-            isDefault: !process.env.ANTHROPIC_API_KEY,
+            isDefault: defaultLlm.providerId === 'openai',
           },
-          ...(process.env.ANTHROPIC_API_KEY ? [{
+          ...(hasUsableApiKey(process.env.ANTHROPIC_API_KEY) ? [{
             providerId: 'anthropic' as const,
             enabled: true,
             config: {
               apiKey: process.env.ANTHROPIC_API_KEY,
             },
-            isDefault: false,
+            isDefault: defaultLlm.providerId === 'anthropic',
           }] : []),
-          ...(process.env.GEMINI_API_KEY ? [{
+          ...(hasUsableApiKey(process.env.GEMINI_API_KEY) ? [{
             providerId: 'google' as const,
             enabled: true,
             config: {
               apiKey: process.env.GEMINI_API_KEY,
             },
-            isDefault: false,
+            isDefault: defaultLlm.providerId === 'google',
           }] : []),
           ...(process.env.GROQ_API_KEY ? [{
             providerId: 'groq' as const,
@@ -394,8 +418,12 @@ export async function persistAgentOSRuntimeRag(): Promise<void> {
 }
 
 export async function shutdownAgentOS(): Promise<void> {
-  if (!agentosInstance?.shutdown) {
-    return;
+  try {
+    await agentosInstance?.shutdown?.();
+  } finally {
+    await storageAdapter?.close();
+    storageAdapter = null;
+    agentosInstance = null;
+    initializationPromise = null;
   }
-  await agentosInstance.shutdown();
 }

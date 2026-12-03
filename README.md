@@ -84,6 +84,16 @@ The backend has no login, and it runs with your provider keys loaded. It listens
 
 Provider API keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, etc.) should be set in the backend environment. AgentOS supports [11 LLM providers](https://docs.agentos.sh/features/llm-output-validation) with automatic fallback chains.
 
+### Tool Forge
+
+Open **Tool Forge** in the workbench. **Direct** submits a complete tool request with its schemas, sandbox code or composition steps, and at least one test case. **Agent turn** asks the runtime's default persona to propose a tool through `forge_tool`. Both modes require a model provider key in `backend/.env`. An agent turn can use several model calls, including a judge call for each reviewed forge.
+
+The **Trace** view follows Request, Code, Tests, Judge and Added. Each station shows the engine's recorded evidence. A failed attempt shows the stage and reason where it ended. The **Registry** runs tools through their registered executables and checks whether session tools qualify for promotion.
+
+Trace history is in memory for the backend process, up to 500 traces or 64 MiB. The runtime stores registry records in `~/.agentos/workbench/runtime.sqlite` by default. Set `AGENTOS_WORKBENCH_DB_PATH` to use a different file outside the checkout. The forge registry excludes sandbox source from its stored records. A sandbox tool loaded without its source appears suspended.
+
+`POST /api/agency/forge` accepts the runtime tool request and returns `{ mode, result }`, including `result.trace`. `POST /api/agency/forge-turn` accepts `{ description }` and returns the traces for its own session. `GET /api/agency/forge-traces` lists traces newest first and `GET /api/agency/forge-traces/:forgeId` opens one trace.
+
 ## GMIs, Agents, and Agencies
 
 AgentOS uses a three-layer cognitive architecture:

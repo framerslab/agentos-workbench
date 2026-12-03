@@ -4,8 +4,7 @@
  * tool definitions for the Playground and Agency routes.
  *
  * Built-in tools provide real functionality (web search via Serper, JS eval,
- * arithmetic, etc.).  Forged tools are included dynamically from the forge
- * registry, with persistence to a local JSON file so they survive restarts.
+ * arithmetic, etc.). Forged tools are resolved from the runtime registry.
  *
  * The catalog exposes the same `ToolDefinition` shape accepted by the AgentOS
  * `streamText` / `generateText` `tools` option, so playground routes can pass
@@ -13,7 +12,7 @@
  */
 
 import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { currentTools, getForgeRuntime, runForgedTool } from '../lib/workbenchForge';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -25,128 +24,6 @@ export interface CatalogToolDefinition {
   parameters: Record<string, unknown>;
   execute: (args: any) => Promise<unknown>;
 }
-
-/** Persisted forged tool record. */
-export interface PersistedForgedTool {
-  id: string;
-  name: string;
-  description: string;
-  implementation: string;
-  tier: 'session' | 'agent' | 'shared';
-  callCount: number;
-  successCount: number;
-  totalLatencyMs: number;
-  createdAt: number;
-}
-
-function normalizeToolName(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-}
-
-function forgedToolKey(tool: Pick<PersistedForgedTool, 'name' | 'description'>): string {
-  return normalizeToolName(tool.name) || normalizeToolName(tool.description);
-}
-
-function dedupePersistedTools(tools: PersistedForgedTool[]): PersistedForgedTool[] {
-  const byKey = new Map<string, PersistedForgedTool>();
-
-  for (const tool of tools) {
-    const key = forgedToolKey(tool);
-    const existing = byKey.get(key);
-    if (!existing || tool.createdAt >= existing.createdAt) {
-      byKey.set(key, tool);
-    }
-  }
-
-  return Array.from(byKey.values()).sort((a, b) => b.createdAt - a.createdAt);
-}
-
-// ---------------------------------------------------------------------------
-// Persistence (JSON file)
-// ---------------------------------------------------------------------------
-
-const PERSIST_PATH = path.resolve(
-  process.env.AGENTOS_WORKBENCH_FORGE_PERSIST_PATH ??
-    path.join(process.cwd(), '.workbench-forged-tools.json'),
-);
-
-function loadPersistedTools(): PersistedForgedTool[] {
-  try {
-    if (fs.existsSync(PERSIST_PATH)) {
-      const raw = fs.readFileSync(PERSIST_PATH, 'utf-8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return dedupePersistedTools(parsed);
-    }
-  } catch {
-    // Corrupt file — start fresh.
-  }
-  return [];
-}
-
-function savePersistedTools(tools: PersistedForgedTool[]): void {
-  fs.writeFileSync(PERSIST_PATH, JSON.stringify(dedupePersistedTools(tools), null, 2), 'utf-8');
-}
-
-// ---------------------------------------------------------------------------
-// In-memory forged tool registry (seeded from disk on first access)
-// ---------------------------------------------------------------------------
-
-let forgedTools: PersistedForgedTool[] | null = null;
-
-function getForgedTools(): PersistedForgedTool[] {
-  if (forgedTools === null) {
-    forgedTools = loadPersistedTools();
-  }
-  return forgedTools;
-}
-
-/**
- * Register a forged tool and persist to disk.
- * Called by the forge route after a tool passes the judge.
- */
-export function registerForgedTool(tool: PersistedForgedTool): void {
-  const tools = getForgedTools();
-  const key = forgedToolKey(tool);
-  const existingByKey = tools.findIndex((t) => forgedToolKey(t) === key);
-  const idx = tools.findIndex((t) => t.id === tool.id);
-  if (existingByKey >= 0) {
-    tools[existingByKey] = tool;
-  } else if (idx >= 0) {
-    tools[idx] = tool;
-  } else {
-    tools.push(tool);
-  }
-  forgedTools = dedupePersistedTools(tools);
-  savePersistedTools(tools);
-}
-
-/** Return all persisted forged tools. */
-export function listForgedTools(): PersistedForgedTool[] {
-  return dedupePersistedTools(getForgedTools());
-}
-
-/** Update usage stats for a forged tool after execution. */
-export function recordForgedToolUse(
-  id: string,
-  success: boolean,
-  latencyMs: number,
-): void {
-  const tools = getForgedTools();
-  const tool = tools.find((t) => t.id === id);
-  if (!tool) return;
-  tool.callCount += 1;
-  if (success) tool.successCount += 1;
-  tool.totalLatencyMs += latencyMs;
-  savePersistedTools(tools);
-}
-
-// ---------------------------------------------------------------------------
-// Built-in tool definitions
-// ---------------------------------------------------------------------------
 
 function makeWebSearchTool(): CatalogToolDefinition {
   return {
@@ -362,74 +239,36 @@ const BUILTIN_TOOLS: Record<string, CatalogToolDefinition> = {
 };
 
 /**
- * Create a tool definition from a forged tool record.
- * Wraps the stored implementation string in a safe executor.
+ * Resolve the selected built-in tools and active tools registered by the forge engine.
  */
-function forgedToolToDefinition(tool: PersistedForgedTool): CatalogToolDefinition {
-  return {
-    description: tool.description,
-    parameters: {
-      type: 'object',
-      properties: {
-        input: {
-          type: 'string',
-          description: 'Input for the tool.',
-        },
-      },
-    },
-    execute: async (args: any) => {
-      const startMs = Date.now();
-      try {
-        // eslint-disable-next-line no-new-func
-        const fn = new Function('params', `${tool.implementation}\nreturn run(params);`);
-        const result = await Promise.resolve(fn(args));
-        recordForgedToolUse(tool.id, true, Date.now() - startMs);
-        return result;
-      } catch (err: any) {
-        recordForgedToolUse(tool.id, false, Date.now() - startMs);
-        return { error: err.message };
-      }
-    },
-  };
-}
-
-/**
- * Resolve a list of tool name strings into a `Record<string, ToolDefinition>`
- * map suitable for passing to `streamText({ tools: ... })`.
- *
- * Includes both built-in tools and any forged tools whose names match.
- * If `includeAllForged` is true, all forged tools are included regardless
- * of whether they appear in `toolNames`.
- */
-export function resolveTools(
+export async function resolveTools(
   toolNames: string[],
   options?: { includeAllForged?: boolean },
-): Record<string, CatalogToolDefinition> {
-  const result: Record<string, CatalogToolDefinition> = {};
-
-  // Resolve requested built-in tools.
-  for (const name of toolNames) {
-    if (BUILTIN_TOOLS[name]) {
-      result[name] = BUILTIN_TOOLS[name];
-    }
+): Promise<Record<string, CatalogToolDefinition>> {
+  const result: Record<string, CatalogToolDefinition> = Object.fromEntries(
+    toolNames.filter((name) => Object.prototype.hasOwnProperty.call(BUILTIN_TOOLS, name)).map((name) => [name, BUILTIN_TOOLS[name]]),
+  );
+  const { engine, orchestrator } = await getForgeRuntime();
+  for (const tool of currentTools(engine)) {
+    if (!options?.includeAllForged && !toolNames.includes(tool.name) && !toolNames.includes(tool.id)) continue;
+    const executable = await orchestrator.getTool(tool.name);
+    if (executable?.id !== `emergent-tool:${tool.id}`) continue;
+    result[tool.name] = {
+      description: tool.description,
+      parameters: tool.inputSchema,
+      execute: async (args) => {
+        const run = await runForgedTool(orchestrator, tool, args);
+        if (!run || run.isError) {
+          return { error: run?.errorDetails?.message ?? 'The forged tool is unavailable.' };
+        }
+        return run.output;
+      },
+    };
   }
-
-  // Include forged tools.
-  const forged = dedupePersistedTools(getForgedTools());
-  const requestedSet = new Set(toolNames);
-  for (const tool of forged) {
-    const toolKey = normalizeToolName(tool.name);
-    if (options?.includeAllForged || requestedSet.has(toolKey) || requestedSet.has(tool.id)) {
-      result[toolKey] = forgedToolToDefinition(tool);
-    }
-  }
-
   return result;
 }
 
-/** Return all available tool names (built-in + forged). */
-export function listAvailableToolNames(): string[] {
-  const builtIn = Object.keys(BUILTIN_TOOLS);
-  const forged = dedupePersistedTools(getForgedTools()).map((t) => normalizeToolName(t.name));
-  return [...new Set([...builtIn, ...forged])];
+export async function listAvailableToolNames(): Promise<string[]> {
+  const tools = await resolveTools(Object.keys(BUILTIN_TOOLS), { includeAllForged: true });
+  return Object.keys(tools);
 }

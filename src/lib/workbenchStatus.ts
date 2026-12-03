@@ -143,9 +143,9 @@ export const WORKBENCH_SURFACE_STATUS_BY_KEY: Record<string, WorkbenchSurfaceSta
   },
   'tool-forge': {
     label: 'Tool forge',
-    mode: 'demo',
+    mode: 'runtime',
     description:
-      'Tool generation and judge verdicts are currently synthetic stub flows rather than live forged-tool review.',
+      'The runtime forges and registers tools and emits a trace for each attempt.',
   },
   channels: {
     label: 'Channels',
