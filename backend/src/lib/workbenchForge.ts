@@ -23,7 +23,10 @@ function restoreRegistry(engine: EmergentCapabilityEngine) {
         ...[...developer.outcomes, ...persona.outcomes].map((outcome) => ({ ...outcome, tier: 'agent' as const })),
       ];
       return new Map(outcomes.map((outcome) => [outcome.toolId, outcome]));
-    })();
+    })().catch((error: unknown) => {
+      loaded.delete(engine);
+      throw error;
+    });
     loaded.set(engine, loading);
   }
   return loading;
