@@ -200,11 +200,25 @@ test('direct forge returns the real engine trace and runs the registered tool', 
     const database = readFileSync(path.join(dir, 'agentos.db'));
     assert.ok(database.includes('add_numbers'), 'the registered tool is stored');
     assert.ok(!database.includes(code), 'the sandbox source stays out of the database');
-    const afterRestart = await app.inject('/api/agency/forged-tools');
-    assert.equal(afterRestart.statusCode, 200, afterRestart.body);
-    const suspended = afterRestart.json().tools.find((entry: { tool: { id: string } }) => entry.tool.id === trace.toolId);
-    assert.equal(suspended?.state, 'suspended');
-    assert.equal(suspended?.reason, 'source_not_persisted');
+    await t.test('forged tools retry after a transient restore failure', async (t) => {
+      await initializeAgentOS();
+      const restarted = await getAgentOS();
+      const restartedEngine = restarted.getToolOrchestrator?.()?.getEmergentEngine();
+      assert.ok(restartedEngine);
+      t.mock.method(restartedEngine, 'loadPersistedTools', async () => {
+        throw new Error('SQLITE_BUSY');
+      }, { times: 1 });
+
+      const failedRestore = await app.inject('/api/agency/forged-tools');
+      assert.equal(failedRestore.statusCode, 500, failedRestore.body);
+
+      const afterRestart = await app.inject('/api/agency/forged-tools');
+      assert.equal(afterRestart.statusCode, 200, afterRestart.body);
+      assert.equal(await getAgentOS(), restarted, 'the retry uses the same runtime');
+      const suspended = afterRestart.json().tools.find((entry: { tool: { id: string } }) => entry.tool.id === trace.toolId);
+      assert.equal(suspended?.state, 'suspended');
+      assert.equal(suspended?.reason, 'source_not_persisted');
+    });
 
     await shutdownAgentOS();
     const { QuickJSExecutor } = await import('@framers/agentos');

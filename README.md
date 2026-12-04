@@ -90,7 +90,7 @@ Open **Tool Forge** in the workbench. **Direct** submits a complete tool request
 
 The **Trace** view follows Request, Code, Tests, Judge and Added. Each station shows the engine's recorded evidence. A failed attempt shows the stage and reason where it ended. The **Registry** runs tools through their registered executables and checks whether session tools qualify for promotion.
 
-Trace history is in memory for the backend process, up to 500 traces or 64 MiB. The runtime stores registry records in `~/.agentos/workbench/runtime.sqlite` by default. Set `AGENTOS_WORKBENCH_DB_PATH` to use a different file outside the checkout. The forge registry excludes sandbox source from its stored records. A sandbox tool loaded without its source appears suspended.
+Trace history is in memory for the backend process, up to 500 traces or 64 MiB. The runtime stores registry records in `~/.agentos/workbench/runtime.sqlite` by default. Set `AGENTOS_WORKBENCH_DB_PATH` to use a different file outside the checkout. The forge registry excludes sandbox source from its stored records. A sandbox tool loaded without its source appears suspended. Requests share the registry restore for the running engine. If a restore fails, the request returns an error and the next request that needs the registry retries it.
 
 `POST /api/agency/forge` accepts the runtime tool request and returns `{ mode, result }`, including `result.trace`. `POST /api/agency/forge-turn` accepts `{ description }` and returns the traces for its own session. `GET /api/agency/forge-traces` lists traces newest first and `GET /api/agency/forge-traces/:forgeId` opens one trace.
 
