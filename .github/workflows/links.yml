@@ -1,15 +1,24 @@
 name: Links
 
+# The offline check reads only Markdown and the issue templates, so it runs when one of them changes;
+# the weekly run also checks links to other repositories.
 on:
   pull_request:
+    paths: ['**/*.md', '.github/ISSUE_TEMPLATE/*.yml', '.github/workflows/links.yml']
   push:
     branches: [master]
+    paths: ['**/*.md', '.github/ISSUE_TEMPLATE/*.yml', '.github/workflows/links.yml']
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer push to a pull request cancels its older run; a run on master always finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   links:
