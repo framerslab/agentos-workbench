@@ -308,14 +308,21 @@ test('the workbench host keeps its date tool, prompt profile and recalled contex
         assert.ok(request, 'the real provider received the turn');
         assert.match(JSON.stringify(request), /Meta-Preset: Concise/);
         const messages = request.messages as Array<{ role: string; content: unknown }>;
-        const newest = messages.filter((message) => message.role === 'user').at(-1);
+        const textOf = (message: { content: unknown }) => typeof message.content === 'string' ? message.content :
+          (message.content as Array<{ text?: string }>).map((part) => part.text ?? '').join('');
+        // agentos 0.23 sends the turn's memory block as a framed user message just before the person's own
+        // message (older releases put it in that message's application note), so read the turn's user messages
+        // from the last assistant reply on, in order.
+        const lastAssistant = messages.map((message) => message.role).lastIndexOf('assistant');
+        const turnUser = messages.slice(lastAssistant + 1).filter((message) => message.role === 'user');
+        const newest = turnUser.at(-1);
         assert.ok(newest);
-        const content = typeof newest.content === 'string' ? newest.content :
-          (newest.content as Array<{ text?: string }>).map((part) => part.text ?? '').join('');
-        assert.ok(content.includes(remembered), 'recalled memory reaches the provider');
-        assert.ok(content.indexOf(remembered) < content.indexOf(words), 'memory precedes the unchanged user words');
+        const content = textOf(newest);
+        const turnText = turnUser.map(textOf).join('\n');
+        assert.ok(turnText.includes(remembered), 'recalled memory reaches the provider');
+        assert.ok(turnText.indexOf(remembered) < turnText.lastIndexOf(words), 'memory precedes the unchanged user words');
         assert.ok(content.endsWith(words));
-        assert.ok(!content.includes('User Query:'));
+        assert.ok(!turnText.includes('User Query:'));
       });
     }
   } finally {
