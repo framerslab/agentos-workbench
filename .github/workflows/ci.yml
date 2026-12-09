@@ -16,9 +16,10 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request cancels its older run; a run on master always finishes.
+# A newer push to a pull request cancels its older run. Every other run (master or by hand)
+# gets its own group, so no master run is cancelled or replaced while pending.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
