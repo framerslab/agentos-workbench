@@ -1,15 +1,27 @@
 name: Links
 
+# The offline check reads Markdown and the issue templates and follows their links to files in
+# this repository (LICENSE, .env.example, files under .github/), so it runs when one of those
+# changes. Add a path here when a checked file starts linking somewhere new. The weekly run
+# also checks links to other repositories.
 on:
   pull_request:
+    paths: ['**/*.md', 'LICENSE', '.env.example', '.github/**']
   push:
     branches: [master]
+    paths: ['**/*.md', 'LICENSE', '.env.example', '.github/**']
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer push to a pull request cancels its older run. Every other run (master, by hand,
+# weekly) gets its own group, so no master run is cancelled or replaced while pending.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   links:
